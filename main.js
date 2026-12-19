@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, screen, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, screen, nativeImage, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -75,6 +75,7 @@ function sanitize(input) {
       offMinute: clampInt(settings.offMinute, 0, 59, 0),
       launchAtLogin: settings.launchAtLogin !== false,
       alwaysOnTop: !!settings.alwaysOnTop,
+      appearance: settings.appearance && typeof settings.appearance === 'object' ? settings.appearance : undefined,
     },
   };
 }
@@ -283,4 +284,51 @@ ipcMain.handle('window:collapse', (event, collapsed) => {
 
 ipcMain.handle('window:close', () => {
   app.quit();
+});
+
+function exportName() {
+  const now = new Date();
+  const stamp = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, '0'),
+    String(now.getDate()).padStart(2, '0'),
+  ].join('');
+  return `小樱待办-${stamp}.json`;
+}
+
+ipcMain.handle('todo:export', async (event, payload) => {
+  const target = BrowserWindow.fromWebContents(event.sender);
+  const result = await dialog.showSaveDialog(target || undefined, {
+    title: '导出待办',
+    defaultPath: exportName(),
+    filters: [{ name: '待办备份', extensions: ['json'] }],
+  });
+  if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+  const clean = sanitize(payload);
+  const data = {
+    app: 'sakura-todo',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    todos: clean.todos,
+    habits: clean.habits,
+  };
+  fs.writeFileSync(result.filePath, JSON.stringify(data, null, 2));
+  return { ok: true, path: result.filePath };
+});
+
+ipcMain.handle('todo:import', async (event) => {
+  const target = BrowserWindow.fromWebContents(event.sender);
+  const result = await dialog.showOpenDialog(target || undefined, {
+    title: '导入待办',
+    properties: ['openFile'],
+    filters: [{ name: '待办备份', extensions: ['json'] }],
+  });
+  if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
+  try {
+    const raw = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf8'));
+    const clean = sanitize(raw);
+    return { ok: true, todos: clean.todos, habits: clean.habits };
+  } catch (error) {
+    return { ok: false, error: '这个文件读不出来，请选之前导出的待办文件。' };
+  }
 });

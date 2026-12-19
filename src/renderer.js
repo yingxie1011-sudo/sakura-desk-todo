@@ -17,6 +17,18 @@ const api = window.desktop || {
   async close() {
     document.body.classList.add('is-closed');
   },
+  async exportTodos(payload) {
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = '小樱待办.json';
+    link.click();
+    URL.revokeObjectURL(link.href);
+    return { ok: true };
+  },
+  async importTodos() {
+    return { ok: false, browser: true };
+  },
 };
 
 const WEEKS = '日一二三四五六';
@@ -71,6 +83,9 @@ const els = {
   poseSelect: $('poseSelect'),
   settingsNote: $('settingsNote'),
   btnSettings: $('btnSettings'),
+  btnExport: $('btnExport'),
+  btnImport: $('btnImport'),
+  importFile: $('importFile'),
   mascot: document.querySelector('.mascot'),
   dragFace: $('dragFace'),
   cardTop: $('cardTop'),
@@ -253,7 +268,7 @@ function nextClickPose() {
 }
 
 function playPetClick() {
-  if (collapsed || poseBusy) return;
+  if (collapsed) return;
   holdPose(nextClickPose(), 2600);
 }
 
@@ -654,14 +669,72 @@ function beginEdit(row, item, event) {
 
 function addItem(title) {
   if (tab === 'habit') {
+    if (state.habits.length >= 80) {
+      flash('打卡最多 80 条');
+      return;
+    }
     state.habits.push({ id: uid(), title, createdAt: Date.now(), days: [] });
   } else {
+    if (state.todos.length >= 200) {
+      flash('待办最多 200 条');
+      return;
+    }
     state.todos.push({ id: uid(), title, done: false, createdAt: Date.now(), doneAt: null });
     if (tab === 'done') tab = 'todo';
   }
   persist();
   renderChrome();
   updateClock(new Date());
+}
+
+function exportPayload() {
+  return {
+    app: 'sakura-todo',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    todos: state.todos,
+    habits: state.habits,
+  };
+}
+
+function applyImported(todos, habits) {
+  state.todos = Array.isArray(todos) ? todos : [];
+  state.habits = Array.isArray(habits) ? habits : [];
+  persist();
+  renderChrome();
+  updateClock(new Date());
+  flash('待办已经导入');
+}
+
+async function exportTodos() {
+  const result = await api.exportTodos(exportPayload());
+  if (result && result.ok) flash('待办已经导出');
+}
+
+async function importTodosFromData(raw) {
+  const todos = Array.isArray(raw && raw.todos) ? raw.todos : null;
+  const habits = Array.isArray(raw && raw.habits) ? raw.habits : [];
+  if (!todos) {
+    flash('这个文件里没有待办');
+    return;
+  }
+  if (!window.confirm('导入后会替换现在的待办和打卡，确定继续吗？')) return;
+  applyImported(todos.slice(0, 200), habits.slice(0, 80));
+}
+
+async function importTodos() {
+  if (api.isDesktop) {
+    const result = await api.importTodos();
+    if (!result || result.canceled) return;
+    if (!result.ok) {
+      flash(result.error || '导入失败');
+      return;
+    }
+    await importTodosFromData(result);
+    return;
+  }
+  els.importFile.value = '';
+  els.importFile.click();
 }
 
 function fillPoseSelect() {
@@ -716,8 +789,12 @@ function bindDrag(el, { onClick } = {}) {
     start.px = event.screenX;
     start.py = event.screenY;
   });
-  el.addEventListener('pointerup', () => {
+  const finish = () => {
     if (start && !moved && onClick) onClick();
+    start = null;
+  };
+  el.addEventListener('pointerup', finish);
+  el.addEventListener('pointercancel', () => {
     start = null;
   });
 }
@@ -738,6 +815,14 @@ function bind() {
       void els.draft.offsetWidth;
       els.draft.classList.add('shake');
       els.draft.focus();
+      return;
+    }
+    if (tab === 'habit' && state.habits.length >= 80) {
+      flash('打卡最多 80 条');
+      return;
+    }
+    if (tab !== 'habit' && state.todos.length >= 200) {
+      flash('待办最多 200 条');
       return;
     }
     els.draft.value = '';
@@ -805,6 +890,21 @@ function bind() {
     },
   });
   bindDrag(els.cardTop);
+
+  if (els.btnExport) els.btnExport.addEventListener('click', () => exportTodos());
+  if (els.btnImport) els.btnImport.addEventListener('click', () => importTodos());
+  if (els.importFile) {
+    els.importFile.addEventListener('change', async () => {
+      const file = els.importFile.files && els.importFile.files[0];
+      if (!file) return;
+      try {
+        const raw = JSON.parse(await file.text());
+        await importTodosFromData(raw);
+      } catch {
+        flash('这个文件读不出来，请选之前导出的待办文件。');
+      }
+    });
+  }
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') openSettings(false);

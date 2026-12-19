@@ -72,13 +72,14 @@ body.browser .app {
 
 .drag-face {
   position: absolute;
-  left: 18px;
-  top: 12px;
-  width: 128px;
-  height: 112px;
+  left: -4px;
+  top: -6px;
+  width: 176px;
+  height: 150px;
+  z-index: 7;
   pointer-events: auto;
   cursor: grab;
-  border-radius: 40px;
+  border-radius: 48px;
 }
 
 .drag-face:active { cursor: grabbing; }
@@ -660,6 +661,29 @@ select:disabled {
   margin: 2px 0 8px;
   font-size: 11px;
   color: var(--muted);
+}
+
+.settings-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+
+.settings-actions button {
+  flex: 1;
+  height: 32px;
+  border: 1.5px solid #f3d3de;
+  border-radius: 10px;
+  background: #fff7f9;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.settings-actions button:hover {
+  border-color: #f0a8be;
+  background: #fff0f4;
 }
 
 body.is-collapsed .app { padding: 8px; }

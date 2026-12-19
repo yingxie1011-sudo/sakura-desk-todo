@@ -88,7 +88,12 @@
           <span>固定表情</span>
           <select id="poseSelect" aria-label="固定表情"></select>
         </label>
+        <div class="settings-actions">
+          <button type="button" id="btnExport">导出待办</button>
+          <button type="button" id="btnImport">导入待办</button>
+        </div>
         <p class="settings-note" id="settingsNote" hidden>开机启动和置顶只在桌面应用里生效。</p>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
     </section>
   </div>
