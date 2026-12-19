@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.app
+/styles.css
+
+# 只上传程序运行需要的图片
+/*.jpg
+/*.png
+/assets/*.png
+!/assets/icon.png
