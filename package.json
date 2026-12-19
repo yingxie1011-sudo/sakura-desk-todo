@@ -17,13 +17,15 @@
     "directories": {
       "output": "dist"
     },
+    "afterPack": "scripts/adhoc-sign.js",
     "files": [
       "main.js",
       "preload.js",
       "src/**/*",
       "assets/icon.png",
       "assets/poses/**/*",
-      "package.json"
+      "package.json",
+      "!scripts/**/*"
     ],
     "win": {
       "icon": "assets/icon.png",
